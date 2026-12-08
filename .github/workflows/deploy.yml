@@ -36,9 +36,9 @@ jobs:
       - name: Build static bundle
         env:
           VITE_GITHUB_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-          VITE_GOATCOUNTER_URL: ${{ vars.VITE_GOATCOUNTER_URL }}
-          VITE_ANALYTICS_ENDPOINT: ${{ vars.VITE_ANALYTICS_ENDPOINT }}
-          VITE_TRAPDOOR_ENDPOINT: ${{ vars.VITE_TRAPDOOR_ENDPOINT }}
+          VITE_GOATCOUNTER_URL: ${{ vars.VITE_GOATCOUNTER_URL || secrets.VITE_GOATCOUNTER_URL }}
+          VITE_ANALYTICS_ENDPOINT: ${{ vars.VITE_ANALYTICS_ENDPOINT || secrets.VITE_ANALYTICS_ENDPOINT }}
+          VITE_TRAPDOOR_ENDPOINT: ${{ vars.VITE_TRAPDOOR_ENDPOINT || secrets.VITE_TRAPDOOR_ENDPOINT }}
         run: npm run build
 
       - name: Upload Pages artifact
