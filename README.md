@@ -38,8 +38,9 @@ Copy `.env.example` to `.env` or pass environment variables directly at build ti
 | --- | --- |
 | `VITE_GITHUB_REPO_URL` | Optional GitHub repo URL (e.g. `https://github.com/copypastecure/payout-splitter` or `copypastecure/payout-splitter`). When set, displays the open-source header bar (`GitHub Repo Link \| Star \| Fork`). When empty, the bar is omitted. |
 | `VITE_CONTACT_EMAIL` | Contact email shown in the footer help card (default: `copypastecure@gmail.com`). |
-| `VITE_TRAPDOOR_ENDPOINT` | Optional JSON POST endpoint for the footer feedback form. Falls back to `mailto:` when unset. |
-| `VITE_ANALYTICS_ENDPOINT` | Optional anonymous event counter (`?src=` attribution). Never sends CSV contents, filenames, or amounts. No-op when unset. |
+| `VITE_TRAPDOOR_ENDPOINT` | Optional JSON POST endpoint (e.g. Formspree `https://formspree.io/f/xxxx`) for the footer contact form. Only sends what you type + `src` when you click Send. Falls back to `mailto:`, Copy Email, and GitHub Issue when unset. |
+| `VITE_GOATCOUNTER_URL` | Optional cookieless GoatCounter `/count` URL (e.g. `https://copypastecure.goatcounter.com/count`). Fires a single 1×1 pixel ONCE on initial page load for `?src=` attribution (no third-party JS, **0 requests during CSV processing**). |
+| `VITE_ANALYTICS_ENDPOINT` | Optional custom JSON POST endpoint for page-load-only `?src=` counting. **0 requests during CSV processing**. No-op when unset. |
 
 ### Build Examples
 

@@ -19,7 +19,7 @@ import {
   SAMPLE_PAYPAL_CSV,
   SAMPLE_STRIPE_CSV,
 } from '../data/sampleFixture';
-import { getAttributionSource, trackEvent } from '../lib/analytics';
+import { getAttributionSource, trackPageLoad } from '../lib/analytics';
 import { getConfiguredGitHubRepo } from '../lib/github';
 import { icons } from './icons';
 
@@ -93,7 +93,7 @@ export function mountApp(root: HTMLElement): void {
   let toastTimer: number | null = null;
   let lastResult: ReconcileResult | null = null;
 
-  trackEvent('l1_view');
+  trackPageLoad();
 
   function showToast(message: string): void {
     state.toast = message;
@@ -184,7 +184,6 @@ export function mountApp(root: HTMLElement): void {
     if (loadedAny) {
       state.overrides = {};
       state.selectedBatch = 'ALL';
-      trackEvent('l2_load_own_csv');
       render();
       if (routedNotes.length > 0) {
         showToast(`Auto-detected format: ${routedNotes.join(', ')}`);
@@ -216,7 +215,6 @@ export function mountApp(root: HTMLElement): void {
     state.config = cloneDefaultConfig();
     state.overrides = {};
     state.selectedBatch = 'ALL';
-    trackEvent('l2_load_sample');
     render();
     showToast('Loaded synthetic mock sample (6 payouts, $75,858.04).');
   }
@@ -668,6 +666,19 @@ export function mountApp(root: HTMLElement): void {
     `;
   }
 
+  function buildGitHubIssueUrl(): string {
+    if (!githubRepo) return '';
+    const src = getAttributionSource();
+    const title = `[Format Report] Broken CSV or payout layout (${src})`;
+    const body = [
+      state.trapdoorNote.trim() || 'Describe the processor format or paste a redacted 5-row sample CSV here:',
+      '',
+      '---',
+      `Source: ${src}`,
+    ].join('\n');
+    return `${githubRepo.repoUrl}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  }
+
   function renderTrapdoorSection(): string {
     return `
       <section class="trapdoor" aria-label="Broken format or messy batch help">
@@ -696,9 +707,19 @@ export function mountApp(root: HTMLElement): void {
               required
             >${esc(state.trapdoorNote)}</textarea>
             <div class="trapdoor-foot">
-              <button class="btn btn-sm" type="submit" ${state.trapdoorSending ? 'disabled' : ''}>
-                ${state.trapdoorSending ? 'Sending…' : trapdoorEndpoint ? 'Send Note' : 'Open Email Draft'}
-              </button>
+              <div class="trapdoor-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <button class="btn btn-sm" type="submit" ${state.trapdoorSending ? 'disabled' : ''}>
+                  ${state.trapdoorSending ? 'Sending…' : trapdoorEndpoint ? 'Send Note' : 'Open Email Draft'}
+                </button>
+                <button class="btn btn-sm btn-ghost" type="button" id="btn-copy-contact">
+                  Copy Email
+                </button>
+                ${
+                  githubRepo
+                    ? `<a class="btn btn-sm btn-ghost" id="btn-github-issue" href="${esc(buildGitHubIssueUrl())}" target="_blank" rel="noopener noreferrer">Open GitHub Issue</a>`
+                    : ''
+                }
+              </div>
               ${state.trapdoorStatus ? `<span class="trapdoor-status">${esc(state.trapdoorStatus)}</span>` : ''}
             </div>
           </form>
@@ -1001,7 +1022,6 @@ export function mountApp(root: HTMLElement): void {
           ? 'journal.csv'
           : `journal-${state.selectedBatch}.csv`;
       downloadTextFile(fname, csv, 'text/csv;charset=utf-8');
-      trackEvent('l2_export_csv');
       showToast(`Downloaded ${fname} (${lines.length} rows).`);
     });
 
@@ -1016,7 +1036,6 @@ export function mountApp(root: HTMLElement): void {
       const csv = exportJournalCsv(lines);
       try {
         await navigator.clipboard.writeText(csv);
-        trackEvent('l2_copy_csv');
         showToast(`Copied ${lines.length} journal rows to clipboard.`);
       } catch {
         showToast('Clipboard blocked by browser — use Download journal.csv instead.');
@@ -1036,8 +1055,24 @@ export function mountApp(root: HTMLElement): void {
     emailInput?.addEventListener('input', () => {
       state.trapdoorEmail = emailInput.value;
     });
+    const ghIssueLink = root.querySelector<HTMLAnchorElement>('#btn-github-issue');
     noteInput?.addEventListener('input', () => {
       state.trapdoorNote = noteInput.value;
+      if (ghIssueLink) ghIssueLink.href = buildGitHubIssueUrl();
+    });
+
+    root.querySelector('#btn-copy-contact')?.addEventListener('click', async () => {
+      const src = getAttributionSource();
+      const note = state.trapdoorNote.trim();
+      const textToCopy = note
+        ? `To: ${contactEmail}\nSubject: [Payout Splitter] Format / Batch Help (${src})\n\n${note}\n\n---\nSource: ${src}`
+        : contactEmail;
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+        showToast(note ? `Copied note + ${contactEmail} to clipboard.` : `Copied ${contactEmail} to clipboard.`);
+      } catch {
+        showToast(`Email: ${contactEmail}`);
+      }
     });
 
     root.querySelector<HTMLFormElement>('#trapdoor-form')?.addEventListener('submit', async (e) => {
@@ -1046,7 +1081,6 @@ export function mountApp(root: HTMLElement): void {
       const email = state.trapdoorEmail.trim();
       if (!note) return;
 
-      trackEvent('l3_trapdoor_submit');
 
       if (trapdoorEndpoint) {
         state.trapdoorSending = true;
