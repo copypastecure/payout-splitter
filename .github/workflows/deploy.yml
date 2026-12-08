@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  deploydeploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -42,6 +42,7 @@ jobs:
           VITE_GOATCOUNTER_URL: ${{ vars.VITE_GOATCOUNTER_URL || secrets.VITE_GOATCOUNTER_URL }}
           VITE_ANALYTICS_ENDPOINT: ${{ vars.VITE_ANALYTICS_ENDPOINT || secrets.VITE_ANALYTICS_ENDPOINT }}
           VITE_TRAPDOOR_ENDPOINT: ${{ vars.VITE_TRAPDOOR_ENDPOINT || secrets.VITE_TRAPDOOR_ENDPOINT }}
+          VITE_WEB3FORMS_KEY: ${{ vars.VITE_WEB3FORMS_KEY || secrets.VITE_WEB3FORMS_KEY }}
         run: npm run build
 
       - name: Upload Pages artifact

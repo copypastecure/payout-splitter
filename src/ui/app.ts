@@ -73,6 +73,8 @@ export function mountApp(root: HTMLElement): void {
   const githubRepo = getConfiguredGitHubRepo();
   const contactEmail = (import.meta.env.VITE_CONTACT_EMAIL || 'copypastecure@gmail.com').trim();
   const trapdoorEndpoint = (import.meta.env.VITE_TRAPDOOR_ENDPOINT || '').trim();
+  const web3formsKey = (import.meta.env.VITE_WEB3FORMS_KEY || '').trim();
+  const hasRemoteContact = Boolean(web3formsKey || trapdoorEndpoint);
 
   const state: AppState = {
     files: {},
@@ -709,7 +711,7 @@ export function mountApp(root: HTMLElement): void {
             <div class="trapdoor-foot">
               <div class="trapdoor-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <button class="btn btn-sm" type="submit" ${state.trapdoorSending ? 'disabled' : ''}>
-                  ${state.trapdoorSending ? 'Sending…' : trapdoorEndpoint ? 'Send Note' : 'Open Email Draft'}
+                  ${state.trapdoorSending ? 'Sending…' : hasRemoteContact ? 'Send Note' : 'Open Email Draft'}
                 </button>
                 <button class="btn btn-sm btn-ghost" type="button" id="btn-copy-contact">
                   Copy Email
@@ -1082,22 +1084,39 @@ export function mountApp(root: HTMLElement): void {
       if (!note) return;
 
 
-      if (trapdoorEndpoint) {
+      if (hasRemoteContact) {
         state.trapdoorSending = true;
         state.trapdoorStatus = null;
         render();
         try {
-          const resp = await fetch(trapdoorEndpoint, {
+          const src = getAttributionSource();
+          const url = web3formsKey ? 'https://api.web3forms.com/submit' : trapdoorEndpoint;
+          const payload = web3formsKey
+            ? {
+                access_key: web3formsKey,
+                subject: `[Payout Splitter] Format / Batch Help (${src})`,
+                from_name: 'Payout Splitter',
+                email: email || contactEmail,
+                replyto: email || undefined,
+                src,
+                message: note,
+                botcheck: false,
+              }
+            : {
+                tool: 'payout-splitter',
+                src,
+                email,
+                note,
+              };
+          const resp = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({
-              tool: 'payout-splitter',
-              src: getAttributionSource(),
-              email,
-              note,
-            }),
+            body: JSON.stringify(payload),
           });
-          if (!resp.ok) throw new Error('Request failed');
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || (web3formsKey && data.success === false)) {
+            throw new Error('Request failed');
+          }
           state.trapdoorSending = false;
           state.trapdoorNote = '';
           state.trapdoorStatus = 'Received — thank you. We will review and follow up.';
